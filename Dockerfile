@@ -1,7 +1,18 @@
 # syntax=docker/dockerfile:1.7
 
-# ── ffmpeg: prebuilt fully-static binary, designed to be COPYed into scratch ──
-FROM mwader/static-ffmpeg:7.1 AS ffmpeg
+# ── ffmpeg: johnvansickle static build (glibc-static, all codecs but ~76 MB
+#    uncompressed vs ~129 MB for the mwader build). Safe on scratch because we
+#    only ever do local-file remux — no NSS/DNS resolution. ──
+FROM debian:trixie-slim AS ffmpeg
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl xz-utils ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+RUN curl -sSL https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar.xz \
+        -o /tmp/ffmpeg.tar.xz \
+    && mkdir /tmp/ff \
+    && tar -xJf /tmp/ffmpeg.tar.xz -C /tmp/ff --strip-components=1 --wildcards '*/ffmpeg' \
+    && mv /tmp/ff/ffmpeg /ffmpeg \
+    && chmod 0755 /ffmpeg
 
 # ── build: alpine is musl-native, so ring/rustls build cleanly for the
 #    fully-static x86_64-unknown-linux-musl target. ──
